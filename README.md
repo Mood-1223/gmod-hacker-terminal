@@ -1,75 +1,102 @@
-# Hacker Terminal · Workshop 版
+<img align="right" src="docs/workshop.jpg" width="112" alt="Hacker Terminal 像素手套">
 
-<img src="docs/workshop.jpg" width="128" alt="Hacker Terminal 像素手套图标">
+# Hacker Terminal for Garry’s Mod
+
+**简体中文** · [English](README.en.md)
 
 **HACK THE WORLD. REWRITE THE RULES.**
 
-适合单机和好友私服。运行时只需要 Garry’s Mod，按 **F8** 即可使用。云端自然语言功能需要自备 API Key。无需安装 Python、GWSockets 或启动本地服务。
+在单机 Sandbox 或已授权的私人服务器里按 **F8**，输入「把重力降到现在的十分之一」，再说「恢复刚才的重力」。模型把请求转换为操作计划，游戏服务端校验目标、参数和权限后执行。模型不能直接运行 Lua。
 
-## 先玩一局
+## 选择版本
 
-1. 发布后可订阅并启用创意工坊条目。本地测试时把仓库的 `addon` 文件夹复制到 `garrysmod/addons/` 并改名为 `hacker_terminal`。使用安装 ZIP 时直接解压到 `garrysmod/addons/`。检查路径为 `garrysmod/addons/hacker_terminal/lua/autorun/hacker.lua`。
-2. 同时只启用一份 Hacker Terminal，尤其要停用同名旧版。重启游戏，进入单机 Sandbox，按 **F8**。按键冲突可在控制台输入 `hacker_terminal`。
-3. 输入「重力变成十分之一」，再输入「恢复重力」。也可以对着空地输入「生成三只僵尸」，接着用「撤销」移除。以上操作无需 API Key。
+| 版本 | 适合谁 | 运行条件 |
+| --- | --- | --- |
+| [Workshop 独立版](https://github.com/Mood-1223/gmod-hacker-terminal/tree/codex/workshop-standalone) | 想快速开玩、直接在游戏里设置云端模型，或只需搜索创意工坊 | 仅 Garry’s Mod |
+| [增强版](https://github.com/Mood-1223/gmod-hacker-terminal/tree/main) | 需要自动下载、检查依赖、挂载纯资源包和清理闲置副本 | Python 3.10+、服务端 GWSockets 和本机桥接程序 |
 
-## 开启云端自然语言
+两个版本共用插件路径和网络消息。**一次只启用一个版本**，换版时先移走旧的 `addons/hacker_terminal` 文件夹。界面目前以中文为主，斜杠命令使用英文。
 
-单机玩家或开房的房主在 **F8 → API** 填入可信的 HTTPS 根地址、默认模型 ID 和 API Key。服务需兼容 OpenAI Chat Completions 和 Bearer 认证。例如根地址为 `https://api.openai.com/v1`，代码会补上 `/chat/completions`。可另填复杂任务模型 ID。
+## 安装 Workshop 独立版
 
-点击「应用设置」，再输入 `/check`。它向模型发出模拟重力测试，只验证计划，不会修改当前地图。通过后可试「让 @me 跑速翻倍，然后生成两只僵尸」。模型提交结构化操作，服务端先校验再执行。工具调用格式不兼容时最多再试一次 JSON 请求。模型不能直接执行 Lua。
+**当前分支为 `codex/workshop-standalone`。** [下载独立版源码 ZIP](https://github.com/Mood-1223/gmod-hacker-terminal/archive/refs/heads/codex/workshop-standalone.zip)。无需 Python、GWSockets 或后台服务。
 
-- 默认密钥只在当前地图的服务端内存中。勾选「记住密钥」会明文保存到 `garrysmod/data/hacker_workshop/cloud.json`。其他插件可能读取它，建议使用限额密钥并保持默认选项。取消勾选后重新应用可移除磁盘配置，重载地图后内存配置释放。
-- 设置界面不会回显已有密钥。同一地址留空沿用密钥，更换地址需重填。只在可信环境输入密钥，勿粘贴到聊天框。
-- 自然语言请求会向配置的服务发送指令、最近至多 6 条任务记录、地图、玩家名及编号、角色属性等游戏摘要。调用和重试可能计费。`/cancel` 可阻止后续操作，无法撤回已发出的请求。
+1. 解压 ZIP，只把其中的 `addon` 文件夹复制到 `garrysmod/addons/`，改名为 `hacker_terminal`。确认文件路径为 `garrysmod/addons/hacker_terminal/lua/autorun/hacker.lua`。
+2. 重启游戏，进入单机 Sandbox。按 **F8** 打开终端，快捷键冲突时在游戏控制台输入 `hacker_terminal`。
+3. 先输入 `/status`，再试「重力变成十分之一」和「恢复重力」。对准空地输入「生成三只僵尸」，然后输入「撤销」。这些内置短语和斜杠游戏指令无需密钥。
 
-## 常用操作
+## 连接云端模型
 
-| 输入 | 效果 |
+单机玩家或本地开房的房主可在 **F8 → API** 填写 HTTPS 根地址、默认模型 ID 和 API Key。服务需兼容 OpenAI Chat Completions 和 Bearer 认证。以 `https://api.openai.com/v1` 为例，插件会追加 `/chat/completions`。可选填复杂任务模型 ID。
+
+点击「应用设置」，输入 `/check`。它只发送模拟重力测试，预期结果为 800 → 80，不改动当前地图。通过后试试「让 @me 跑速翻倍，然后生成两只僵尸」。工具调用格式不兼容时会尝试一次 JSON 请求。
+
+- **密钥**默认仅在当前地图的服务端内存中。勾选「记住密钥」会明文写入 `garrysmod/data/hacker_workshop/cloud.json`。取消勾选并重新应用会删除该文件。同地址留空沿用旧密钥，更换地址需重填。其他插件可能读取配置，请只在可信环境输入限额密钥。
+- **数据与费用**　模型会收到指令、最近至多六条任务记录以及地图、玩家名和编号、角色属性等游戏摘要。调用及重试可能计费。切勿把密钥粘贴到终端聊天框、日志或 Issue。
+
+## 终端速查
+
+按 **F8** 开关窗口。输入 `@` 或 `/`，用方向键选择、Tab 补全。没有补全项时，上下键浏览历史。用 `/players` 查编号，重名时用 `@#2`，多人可写 `@#2,@#3`。
+
+| 命令 | 效果 |
 | --- | --- |
-| `/status`、`/players`、`/nearby` | 查看状态、玩家和附近实体 |
-| `/speed 500 @all`、`/health 150 @#2` | 修改全员跑速或指定玩家生命值 |
-| `/gravity 80`、`/time 0.5` | 修改全局重力或时间倍率 |
-| `/spawn zombie 3 2` | 分两波生成僵尸，每波三只 |
-| `/local dragon`、`/find dragon` | 检索已安装内容或查询创意工坊候选及依赖线索 |
-| `/cancel`、`/undo`、`/undo gravity` | 取消后续步骤、尝试撤销本人的变更或恢复指定属性 |
-| `/clear` | 清空服务端对话上下文，保留撤销记录 |
+| `/status`、`/players`、`/nearby` | 查看地图和自身状态、玩家编号、附近实体 |
+| `/gravity 80`、`/time 0.5` | 设置全局重力（0–3000）或时间倍率（0.1–3） |
+| `/speed 500 @me`、`/jump 300 @all` | 设置自己的跑速（50–1500）或全员跳跃力（10–1000） |
+| `/health 150 @#2`、`/armor 80 @me` | 设置生命值（1–500）或护甲（0–500） |
+| `/spawn zombie 3 2` | 每波 3 只，共 2 波。每波最多 8 个，最多 5 波，单任务上限 24 个 |
+| `/local dragon`、`/find dragon` | 搜索本地内容或只读查询创意工坊，后者也接受数字 ID |
+| `/cancel`、`/undo`、`/undo gravity` | 停止后续步骤、撤销最近的变更、仅恢复最近的重力修改 |
+| `/clear` | 清空对话上下文，保留撤销记录 |
 
-输入 `@` 或 `/` 后用方向键和 Tab 补全。玩家重名时使用 `@#编号`。任务会在关闭窗口后继续执行。已被其他人改动的属性、消失的实体或离开的玩家可能无法恢复。
+可生成的内置类别有 `zombie`、`fast_zombie`、`headcrab`、`citizen`、`crow`、`antlion`、`crate`、`barrel` 和 `chair`。
 
-## 好友联机
+每人同时运行一个任务，每个计划最多六步。关窗后任务继续。取消不会自动回滚，也无法撤回已发出的云端请求。撤销只针对自己的操作，遇到属性冲突、玩家离线或实体消失时可能无法恢复。换图后记录失效。
 
-由房主安装并开启游戏。默认房主有控制权，其他人能体验服务端生成的 NPC 和规则变化，无需自行配置密钥。仅在自己的客户端订阅无法控制别人的服务器。
+## 好友联机与创意工坊
 
-在私人服务器上，如需授权其他操作者，在服务端创建 `garrysmod/data/hacker_workshop/access.json` 并重载地图。用实际的 SteamID64 字符串替换占位符。
+房主安装插件后，服务端生成的 NPC、全局重力和指定玩家的属性变化都能在同一局生效。其他人无需配置模型。仅在自己的客户端安装无法控制别人的服务器。
+
+默认仅单机玩家和本地房主有控制权。要授权好友，在服务端创建 `garrysmod/data/hacker_workshop/access.json`，将 `STEAMID64` 换成可信玩家的数字 ID 字符串，然后重载地图。
 
 ```json
 {
   "private": true,
-  "allow": ["替换成受信任玩家的SteamID64"],
+  "allow": ["STEAMID64"],
   "resources": []
 }
 ```
 
-获授权者可以修改全局规则、影响其他玩家并消耗房主的 API 额度，无法打开密钥设置。独立服务器没有本地房主，默认无人有权操作。管理员可在同一服务端目录手动配置 `cloud.json` 后重载地图。
+授权玩家能修改全局规则、影响其他玩家并使用房主的 API 额度，不能通过面板修改密钥。独立服务器没有本地房主，默认无人有控制权。管理员可在同一目录手动创建 `cloud.json`，替换占位符后重载地图。
 
 ```json
 {
   "base_url": "https://api.openai.com/v1",
-  "model": "替换成模型ID",
+  "model": "YOUR_MODEL_ID",
   "strong_model": "",
-  "api_key": "替换成独立限额密钥"
+  "api_key": "YOUR_API_KEY"
 }
 ```
 
-本体只有 Lua，客户端脚本由服务端分发。额外模型、材质等需由房主先安装和验证，再把每个资源及其依赖的 Workshop ID 字符串放入 `resources`。重载地图后，后续加入的客户端会收到[资源下载请求](https://wiki.facepunch.com/gmod/resource.AddWorkshop)。该接口不接受合集 ID，也不会替服务端安装插件或替玩家订阅。
+本体客户端 Lua 由服务端分发。对于额外模型或材质，房主应先安装并验证，再把每项资源及依赖的 Workshop ID 字符串加入 `resources`。重载地图后，后续加入的客户端会收到[资源下载请求](https://wiki.facepunch.com/gmod/resource.AddWorkshop)。请逐项填写，合集 ID 无效。该设置不会替服务器安装内容或替玩家订阅。
 
-创意工坊检索依赖游戏和 Steam 返回的数据，可能缺少依赖信息。此分支不自动下载陌生插件、执行第三方 Lua 或清理磁盘。需要受管下载、审核、挂载和闲置清理时使用 [main 增强版](https://github.com/Mood-1223/gmod-hacker-terminal/tree/main)。
+`/find` 只展示 Steam 返回的候选和依赖线索，未声明的依赖可能缺失。独立版不自动安装搜索结果或清理磁盘。需要这些功能时使用增强版。
 
-## 打包与发布
+## 测试与发布
 
-打包范围仅为 `addon/`。发布使用 [512×512 JPG 图标](docs/workshop.jpg)，由 [128×128 PNG 原图](docs/workshop.png) 按最近邻放大 4 倍导出。不要将服务器的 `data/`、密钥或其他插件放进发布包。
+开发测试在仓库根目录运行，Python 仅用于测试。
 
-Windows 下在仓库根目录打开 PowerShell，按实际安装位置修改第一行。已有 GMA 时可跳过第二行。最后一行会以当前 Steam 账号创建条目，仅在确认发布时执行。
+```bash
+python -m pip install -r tests/requirements.txt
+python -m pytest -q tests
+```
+
+测试在 Lua 5.1 中模拟 GMod、HTTP 和 Steam。发布前请在真实游戏中检查 F8、中文输入、模型连通性、撤销和双人权限。中文显示异常时检查微软雅黑或 Noto Sans CJK SC 字体。
+
+<details>
+<summary>维护者指南 · 打包和上传至 Steam</summary>
+
+只打包 `addon/`，不要包含服务器 `data/` 或密钥。使用 [512×512 JPG](docs/workshop.jpg) 或查看 [128×128 原图](docs/workshop.png)。在仓库根目录用 PowerShell 运行，先调整游戏路径。**最后一行会使用当前 Steam 账号创建条目**，确认发布时再执行。
 
 ```powershell
 $bin = "C:\Program Files (x86)\Steam\steamapps\common\GarrysMod\bin"
@@ -77,6 +104,8 @@ $bin = "C:\Program Files (x86)\Steam\steamapps\common\GarrysMod\bin"
 & "$bin\gmpublish.exe" create -addon "$PWD\Hacker-Terminal-Workshop.gma" -icon "$PWD\docs\workshop.jpg"
 ```
 
-建议先私下测试，检查 F8 中文显示、模型连通性、撤销和双人权限，再补充截图、云端数据说明和可见性。后续版本使用原条目 ID 更新，参见 [Facepunch 发布指南](https://wiki.facepunch.com/gmod/Workshop_Addon_Creation)。
+已有条目请用原 ID 更新。参见 [Facepunch 发布指南](https://wiki.facepunch.com/gmod/Workshop_Addon_Creation)。
 
-开发测试可用 `python -m pip install -r tests/requirements.txt` 和 `python -m pytest -q`。这些依赖仅供测试。测试在 Lua 5.1 环境模拟 GMod、HTTP 和 Steam 接口，实际游戏、联网和创意工坊订阅仍需实机验证。
+</details>
+
+提交 [Issue](https://github.com/Mood-1223/gmod-hacker-terminal/issues) 时请附上分支、操作系统、游戏模式、复现步骤和脱敏日志。

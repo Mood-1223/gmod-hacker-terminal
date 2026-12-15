@@ -1,6 +1,6 @@
 # Hacker Terminal · Workshop 版
 
-<img src="docs/workshop.jpg" width="128" alt="Hacker Terminal F8">
+<img src="docs/workshop.jpg" width="128" alt="Hacker Terminal 像素手套图标">
 
 **HACK THE WORLD. REWRITE THE RULES.**
 
@@ -67,7 +67,7 @@
 
 ## 打包与发布
 
-打包范围仅为 `addon/`。图标位于 [docs/workshop.jpg](docs/workshop.jpg)，可编辑源文件为 [docs/workshop.svg](docs/workshop.svg)。不要将服务器的 `data/`、密钥或其他插件放进发布包。
+打包范围仅为 `addon/`。发布使用 [512×512 JPG 图标](docs/workshop.jpg)，由 [128×128 PNG 原图](docs/workshop.png) 按最近邻放大 4 倍导出。不要将服务器的 `data/`、密钥或其他插件放进发布包。
 
 Windows 下在仓库根目录打开 PowerShell，按实际安装位置修改第一行。已有 GMA 时可跳过第二行。最后一行会以当前 Steam 账号创建条目，仅在确认发布时执行。
 

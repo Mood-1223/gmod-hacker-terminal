@@ -14,6 +14,7 @@ local codes={log={"SYS",cyan},you={"YOU",mint},done={"END",mint},cancel={"BRK",y
     error={"ERR",red},ask={"ASK",yellow}}
 local commands={"/status","/players","/nearby","/spawn zombie 3 2","/gravity 80","/time 0.5",
     "/speed 500 @me","/jump 350 @me","/health 100 @me","/armor 100 @me",
+    "/fly on","/fly off","/characters ","/character ","/wear ",
     "/check","/find ","/local ","/undo","/cancel","/clear"}
 
 local function rect(x,y,w,h,color)
@@ -186,7 +187,7 @@ local function toggle()
     bar.Paint=function() end
     bar.btnGrip.Paint=function(_,bw,bh) rect(0,0,bw,bh,cyan) end
     if #rows==0 then
-        log("log","HACK THE WORLD. REWRITE THE RULES.\n直接试试「生成三只僵尸」或「重力变成十分之一」，再输入「撤销」。")
+        log("log","HACK THE WORLD. REWRITE THE RULES.\n输入「让我飞起来」体验飞行，/fly off 关闭。用 /characters 查看角色。")
         log("log","单机和房主可点 API 设置模型。云端会收到请求、近期对话和游戏摘要。/check 可测试连接，/find 可搜索创意工坊。")
     else for _,row in ipairs(rows) do render(row) end end
 
@@ -245,3 +246,41 @@ hook.Add("Think","hacker_f8",function()
     pressed=down
 end)
 concommand.Add("hacker_terminal",toggle)
+
+-- The menu has a separate Lua state. Keep the stock pause menu and draw just a launcher.
+local icon,mouseWasDown
+hook.Add("DrawOverlay","hacker_pause_icon",function()
+    if not gui.IsGameUIVisible() then mouseWasDown=nil return end
+    local p=LocalPlayer()
+    if not IsValid(p) or not p:GetNWBool("hacker_access",false)
+        or util.NetworkStringToID("hacker_request")==0 then return end
+    if not icon then icon=Material("hacker/glove.png","noclamp") end
+    local w=math.Clamp(math.floor(ScrH()/12),54,90)
+    local x,y=ScrW()-w-36,math.floor((ScrH()-w)/2)
+    local mx,my=input.GetCursorPos()
+    local over=mx>=x and mx<x+w and my>=y and my<y+w+22
+    local down=input.IsMouseDown(MOUSE_LEFT)
+    local clicked=over and down and mouseWasDown==false
+    mouseWasDown=down
+    local color=over and yellow or mint
+    rect(x-3,y-3,w+6,w+28,color)
+    rect(x-1,y-1,w+2,w+24,ink)
+    if not icon:IsError() then
+        surface.SetDrawColor(255,255,255,over and 255 or 218)
+        surface.SetMaterial(icon)
+        surface.DrawTexturedRect(x,y,w,w)
+    else
+        draw.SimpleText(">_","HK.Name",x+w/2,y+w/2,color,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+    end
+    draw.SimpleText("F8","HK.Mono",x+w/2,y+w+12,color,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+    if clicked then
+        gui.HideGameUI()
+        timer.Simple(0,function()
+            if not gui.IsGameUIVisible() and not IsValid(frame) then toggle() end
+        end)
+    end
+end)
+
+hook.Add("OnPauseMenuShow","hacker_dismiss",function()
+    if IsValid(frame) then frame:Close() return false end
+end)

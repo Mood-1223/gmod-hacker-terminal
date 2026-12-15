@@ -19,6 +19,10 @@ function H.allowed(p)
     return false
 end
 
+hook.Add("PlayerInitialSpawn","hacker_access",function(p)
+    p:SetNWBool("hacker_access",H.allowed(p))
+end)
+
 function H.clean(str,limit)
     return utf8.sub(utf8.force(tostring(str)),1,limit):gsub("[%c]"," ")
 end
@@ -37,6 +41,7 @@ function H.notice(p,msg) emit(p,"log",msg) end
 function H.progress(job,msg,n,total) emit(job.p,"progress",msg,n,total) end
 function H.live(job) return jobs[job.id]==job and H.allowed(job.p) end
 
+include("hacker/characters.lua")(H)
 include("hacker/actions.lua")(H)
 include("hacker/workshop.lua")(H)
 include("hacker/cloud.lua")(H)
@@ -87,6 +92,8 @@ end
 
 -- A few deterministic phrases are useful even before connecting a model.
 local phrases={
+    ["让我飞起来"]="/fly on",["让我获得飞行能力"]="/fly on",["开启飞行"]="/fly on",
+    ["关闭飞行"]="/fly off",["停止飞行"]="/fly off",["让我飞"]="/fly on",
     ["当前状态"]="/status",["附近有什么"]="/nearby",["撤销"]="/undo",
     ["恢复刚才的重力"]="/undo gravity",["恢复重力"]="/undo gravity",
     ["生成三只僵尸"]="/spawn zombie 3",["开启丧尸末日"]="/spawn zombie 4 3"
@@ -97,7 +104,12 @@ local function manual(text)
         return {{op="set",stat="gravity",mode="scale",value=0.1}}
     end
     local cmd,arg=string.match(text,"^/(%S+)%s*(.-)%s*$")
-    if cmd=="status" or cmd=="players" or cmd=="nearby" then
+    if cmd=="fly" then
+        local mode,target=arg:match("^(%S+)%s*(.-)$")
+        return {{op="set",stat="flight",value=({on=1,off=0})[mode or "on"],target=target~="" and target or nil}}
+    elseif cmd=="characters" then return {{op="characters",query=arg~="" and arg or nil}}
+    elseif cmd=="character" or cmd=="wear" then return {{op=cmd,kind=arg}}
+    elseif cmd=="status" or cmd=="players" or cmd=="nearby" then
         return {{op="inspect",query=cmd=="status" and "world" or cmd}}
     elseif cmd=="undo" then return {{op="undo",stat=arg~="" and arg or nil}}
     elseif cmd=="find" or cmd=="local" then
@@ -130,7 +142,13 @@ local function start(p,text,entry)
     jobs[job.id],state.job=job,job
     local checkOnly=text=="/check"
     local steps=manual(text)
+    if not steps and not H.configured() and (text=="给我一个美少女" or text=="生成一个美少女") then
+        local choices=H.characters("美少女")
+        if #choices>0 then steps={{op="character",kind=choices[1].id}}
+        else return finish(job,"ask","未找到匹配的角色。用 /characters 检查已装角色或配置 character_tags。") end
+    end
     if steps then
+        job.localInput=true
         local ok,prepared=pcall(H.prepare,job,steps)
         if not ok then return finish(job,"error",prepared) end
         return enqueue(job,prepared)

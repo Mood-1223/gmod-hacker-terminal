@@ -25,6 +25,21 @@ Press **F8** in single-player Sandbox or on an authorized private server. Ask th
 2. Restart the game and open a single-player Sandbox map. Press **F8** or run `hacker_terminal` in the game console if another binding takes precedence.
 3. Try `/status`, then `/gravity 80` and `/undo gravity`. Aim at open ground, run `/spawn zombie 3`, then `/undo`. These commands and a few built-in Chinese phrases work without an API key.
 
+## Flight, characters and the pause menu
+
+Authorized players can click the pixel glove on the right side of the ESC menu to open the terminal. F8 still works. Press ESC in the terminal to close it.
+
+| Command | Effect |
+| --- | --- |
+| `/fly on`, `/fly off` | Toggle flight. Move with WASD, ascend with Space, descend with Ctrl, boost with Shift and release to hover. Supports targets such as `@#2` and undo |
+| `/characters`, `/characters Silver Wolf` | List up to eight matching player models and standard citizen NPC entries |
+| `/character ID` | Spawn a citizen with the selected model and verify basic animations. Replace ID with a returned identifier such as `c123` |
+| `/wear ID` | Apply a registered player model to yourself. Use `/undo` to restore it |
+
+Local commands work without a key. Search uses registered names, paths, categories and tags. Add `"character_tags": {"models/example/hero.mdl": "anime girl hero"}` to the server’s `access.json`, substituting an actual lowercase path, then reload the map. Matching uses text and cannot infer identity from appearance. Custom NPCs and NextBots need separate support.
+
+Cloud character requests also send matching names, paths and model types. Each task allows up to three model calls including continued planning and format retries. See the [tool design notes and English sources](docs/AGENT.md).
+
 ## Connect a cloud model
 
 In single-player or as the listen-server host, open **F8 → API**. Enter a trusted HTTPS base URL, default model ID and API key. The provider must support OpenAI-compatible Chat Completions and Bearer authentication. For example, enter `https://api.openai.com/v1` and the addon appends `/chat/completions`. You can specify a second model for complex requests.
@@ -78,7 +93,7 @@ Operators can change global rules, affect other players and spend the host’s A
 }
 ```
 
-The server distributes the addon’s client Lua. For extra models or materials, install and verify the content on the server first. List individual Workshop item IDs and dependency IDs as strings in `resources`. After a map reload, connecting clients receive [content download requests](https://wiki.facepunch.com/gmod/resource.AddWorkshop). Collection IDs are unsupported. This setting does not install server content or subscribe players.
+The server distributes the client Lua files and glove icon. For extra models or materials, install and verify the content on the server first. List individual Workshop item IDs and dependency IDs as strings in `resources`. After a map reload, connecting clients receive [content download requests](https://wiki.facepunch.com/gmod/resource.AddWorkshop). Collection IDs are unsupported. This setting does not install server content or subscribe players.
 
 `/find` lists candidates and dependency hints from Steam. Undeclared requirements may be missing. Switch to the enhanced edition for managed installation and disk cleanup.
 

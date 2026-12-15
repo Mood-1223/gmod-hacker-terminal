@@ -247,6 +247,24 @@ def test_terminal_focus_history_completion_and_background(game):
         keydown=false hook.Think() keydown=true hook.Think()
         box:OnKeyCodeTyped(KEY_UP)
         assert(box.value=="Hi @#3")
+        assert(hook.OnPauseMenuShow()==false and not frame.valid)
+        local paused=true
+        gui.IsGameUIVisible=function() return paused end
+        gui.HideGameUI=function() paused=false end
+        timer.Simple=function(delay,fn) if delay==0 then fn() end end
+        Material=function() return {IsError=function() return false end} end
+        setmetatable(surface,{__index=function() return function() end end})
+        draw={SimpleText=function() end}
+        LocalPlayer=function() return a end
+        local pressed=false
+        input.GetCursorPos=function() return 1130,388 end
+        input.IsMouseDown=function() return pressed end
+        hook.DrawOverlay() pressed=true hook.DrawOverlay()
+        assert(paused and not frame.valid)
+        a.hacker_access=true
+        hook.DrawOverlay() assert(paused)
+        pressed=false hook.DrawOverlay() pressed=true hook.DrawOverlay()
+        assert(not paused and frame.valid)
     ''')
 
 
@@ -392,3 +410,112 @@ def test_api_form_is_owner_only_and_clears_secret(game):
         assert(sent[1]=="save" and form.api_key=="fake-key" and form.model=="fast" and not form.remember)
         assert(not apply.enabled and entries[4]:GetText()=="")
     ''')
+
+
+CATALOG = """
+util.CRC=function(path)
+    local crc=0
+    for i=1,#path do crc=(crc*31+path:byte(i))%4294967296 end
+    return tostring(crc)
+end
+player_manager={GetAllPlayerModels=function() return {
+    silver={title="Silver Wolf",model="models/hsr/silverwolf.mdl",category="HSR"},
+    other={title="Visitor",model="models/test/other.mdl"},
+    broken={title="Silver Wolf",model="models/../secret.mdl"}
+} end}
+list.Get=function() return {
+    mod_a={Name="Silver Wolf Friendly",Class="npc_citizen",Model="models/hsr/silverwolf.mdl"},
+    mod_b={Name="Admin Silver Wolf",Class="npc_citizen",Model="models/mod/private.mdl",AdminOnly=true},
+    mod_c={Name="Silver Wolf",Class="custom_code",Model="models/mod/custom.mdl"}
+} end
+"""
+
+
+def test_role_lookup_observation_then_execute():
+    new_game(setup=CATALOG).execute("""
+        request("召唤银狼并让我飞起来")
+        assert(not outgoing.observation)
+        respond({{op="lookup",query="银狼"}})
+        assert(#requests==2 and #created==0 and not a.hacker_flying)
+        local obs=outgoing.observation
+        assert(obs.count==1 and obs.candidates[1].npc and obs.candidates[1].player)
+        local id=obs.candidates[1].id
+        respond({{op="character",kind=id},{op="set",stat="flight",value=1}})
+        tick() tick()
+        assert(status()=="done" and a.hacker_flying and a.jump==180,logs())
+        assert(created[1].model=="models/hsr/silverwolf.mdl")
+        request("/undo") tick()
+        assert(not a.hacker_flying and not created[1].valid)
+    """)
+
+
+def test_role_guard_and_capability_mismatch():
+    new_game(setup=CATALOG).execute("""
+        request("给我一个美少女")
+        assert(outgoing.observation.count==1)
+        respond({{op="spawn",kind="citizen"}}) tick()
+        assert(status()=="error" and #created==0)
+        request("给我一个美少女")
+        respond({{op="set",stat="health",value=333},{op="character",kind="not_a_candidate"}})
+        tick() assert(status()=="error" and a.hp==100)
+        request("给我一个美少女")
+        local id=outgoing.observation.candidates[1].id
+        badanim=true
+        respond({{op="character",kind=id}})
+        tick() assert(status()=="error" and not created[1].valid)
+        request("我想获得自由飞行的能力")
+        respond({{op="set",stat="jump",value=600}})
+        tick() assert(status()=="error" and a.jump==180)
+    """)
+
+
+def test_role_lookup_limits_cancellation_and_empty_results(game):
+    game.execute("""
+        request("召唤银狼")
+        respond({{op="lookup",query="银狼"}})
+        assert(outgoing.observation.count==0)
+        respond({{op="lookup",query="银狼"}})
+        assert(status()=="error" and #requests==2 and #created==0)
+        request("召唤银狼")
+        respond({{op="lookup",query="银狼"}})
+        request("/cancel")
+        respond({{op="set",stat="speed",value=333}})
+        tick() assert(status()=="cancel" and a.speed==350)
+        request("角色")
+        respond({{op="lookup",query="silver"},{op="spawn",kind="zombie"}})
+        tick() assert(status()=="error" and #created==0)
+    """)
+
+
+def test_local_role_commands_undo_and_tags():
+    new_game(False, CATALOG).execute("""
+        config.character_tags={["models/test/other.mdl"]="测试角色"}
+        request("/characters 测试角色") tick()
+        local id=logs():match("(c%d+) · Visitor")
+        assert(id,logs())
+        request("/wear "..id) tick()
+        assert(a.model=="models/test/other.mdl")
+        request("/undo") tick() assert(a.model=="models/test.mdl")
+        request("给我一个美少女") tick()
+        assert(created[1].model=="models/hsr/silverwolf.mdl" and #requests==0)
+        request("/character models/hsr/silverwolf.mdl") tick()
+        assert(status()=="error" and #created==1)
+    """)
+
+
+def test_flight_permission_and_lifecycle():
+    new_game(False).execute("""
+        SERVER=true MOVETYPE_WALK=2
+        include("hacker/flight.lua")
+        single=false a.host=true
+        request("/fly on @all",b) tick()
+        assert(status()=="error" and not a.hacker_flying)
+        request("让我获得飞行能力") tick()
+        assert(a.hacker_flying and not b.hacker_flying and a.jump==180)
+        hook.PlayerDeath(a) assert(not a.hacker_flying)
+        request("/fly on @#2") tick() assert(b.hacker_flying)
+        hook.PlayerEnteredVehicle(b) assert(not b.hacker_flying)
+        request("/fly 2") tick() assert(status()=="error")
+        request("/fly on") tick() request("/fly off") tick()
+        assert(not a.hacker_flying and #requests==0)
+    """)

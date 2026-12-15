@@ -19,6 +19,12 @@ local function makePlayer(id,name)
     function p:IsListenServerHost() return self.host==true end
     function p:UserID() return self.id end
     function p:Nick() return self.name end
+    function p:GetNWBool(k,default) return self[k] or default end
+    function p:SetNWBool(k,v) self[k]=v end
+    function p:InVehicle() return self.vehicle==true end
+    function p:GetMoveType() return MOVETYPE_WALK end
+    function p:GetModel() return self.model or "models/test.mdl" end
+    function p:SetModel(m) self.model=m end
     function p:IsPlayer() return true end
     function p:Alive() return true end
     function p:GetRunSpeed() return self.speed end
@@ -91,6 +97,11 @@ ents={FindInSphere=function() return {} end}
 function ents.Create(class)
     local e={valid=true,class=class}
     e.Spawn=function() end e.Activate=e.Spawn e.SetPos=e.Spawn e.SetModel=e.Spawn e.SetCreator=e.Spawn
+    function e:SetModel(m) self.model=m end
+    function e:GetModel() return self.model end
+    function e:SetKeyValue() end
+    function e:IsNPC() return self.class=="npc_citizen" end
+    function e:SelectWeightedSequence() return badanim and -1 or 1 end
     function e:IsMarkedForDeletion() return not self.valid end
     function e:Remove() self.valid=false end
     function e:AddEntityRelationship(t,r) self[t]=r end

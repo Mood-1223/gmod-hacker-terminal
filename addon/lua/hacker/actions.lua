@@ -9,6 +9,13 @@ local kinds = {
     chair = {model="models/props_c17/furniturechair001a.mdl"}
 }
 local stats = {
+    flight = {0,1,"飞行",function(p) return p:GetNWBool("hacker_flying",false) and 1 or 0 end,
+        function(p,v)
+            if v==1 and (not p:Alive() or p:InVehicle() or p:GetMoveType()~=MOVETYPE_WALK) then
+                error("飞行需要存活、离开载具并恢复普通移动",0)
+            end
+            p:SetNWBool("hacker_flying",v==1)
+        end},
     gravity = {0, 3000, "重力", function() return GetConVar("sv_gravity"):GetFloat() end,
         function(_, v) RunConsoleCommand("sv_gravity",string.format("%.6f",v)) end, global=true},
     time = {0.1, 3, "时间倍率", game.GetTimeScale, function(_, v) game.SetTimeScale(v) end, global=true},
@@ -41,7 +48,7 @@ function H.snapshot(p)
     for k in pairs(H.kinds()) do aliases[#aliases+1]=k end
     local focus = p:GetEyeTrace().Entity
     return {map=game.GetMap(), gravity=stats.gravity[4](), time=game.GetTimeScale(),
-        me=p:UserID(), health=p:Health(), armor=p:Armor(), speed=p:GetRunSpeed(), jump=p:GetJumpPower(),
+        me=p:UserID(), flight=stats.flight[4](p), health=p:Health(), armor=p:Armor(), speed=p:GetRunSpeed(), jump=p:GetJumpPower(),
         aim=IsValid(focus) and focus:GetClass() or "", players=players, kinds=aliases}
 end
 
@@ -118,7 +125,7 @@ function H.mentions(job)
     if any then job.named=named end
 end
 
-local keys = {inspect="query", set="stat value mode target", spawn="kind count waves interval target attitude",
+local keys = {characters="query",character="kind",wear="kind",inspect="query", set="stat value mode target", spawn="kind count waves interval target attitude",
     discover="query scope", undo="stat", clarify="query"}
 local function bounded(n,low,high)
     return type(n)=="number" and n>=low and n<=high and n==math.floor(n)
@@ -128,7 +135,8 @@ function H.prepare(job,steps)
     check(type(steps)=="table" and #steps>=1 and #steps<=6,"计划长度无效")
     for i in pairs(steps) do check(bounded(i,1,#steps),"计划必须为连续数组") end
     local total, searches, gravity = 0,0,0
-    for _,s in ipairs(steps) do
+    for i=1,#steps do
+        local s=steps[i]
         check(type(s)=="table" and keys[s.op],"未授权的操作")
         for k in pairs(s) do
             check(type(k)=="string" and (k=="op" or k=="approximate" or
@@ -141,11 +149,27 @@ function H.prepare(job,steps)
             check(s[k]==nil or type(s[k])=="number","无效的数量")
         end
         check(s.approximate==nil or type(s.approximate)=="boolean","标记错误")
-        if s.op=="undo" then
+        if s.op=="characters" then
+            check(job.localInput and #steps==1,"查询须独立执行")
+        elseif s.op=="wear" or s.op=="character" then
+            local role=H.character(job,s)
+            if s.op=="wear" then
+                s.model=role.model
+                s.players=resolve(job,"me")
+            else
+                s.def={npc="npc_citizen",costume=role.model}
+                s.count,s.waves,s.interval=1,1,5
+                total=total+1
+            end
+            s.label=role.label
+        elseif s.op=="undo" then
             check(#steps==1 and (s.stat==nil or stats[s.stat]),"撤销须独立执行")
         elseif s.op=="inspect" then
             check(s.query==nil or s.query=="world" or s.query=="players" or s.query=="nearby","未知查询")
         elseif s.op=="set" then
+            if s.stat=="flight" then
+                check(s.mode~="scale" and (s.value==0 or s.value==1),"飞行请使用 /fly on 或 /fly off")
+            end
             local spec = stats[s.stat]
             check(spec and type(s.value)=="number" and math.abs(s.value)<=100000,"未知属性或数值")
             check(s.mode==nil or s.mode=="absolute" or s.mode=="scale","未知数值模式")
@@ -211,6 +235,9 @@ local function change(job,s)
         check(close(actual,c.new),spec[3].." 回读不一致，读到 "..actual)
     end
     local first=changes[1]
+    if s.stat=="flight" then
+        return ("飞行%s · %d 人"):format(s.value==1 and "已开启 · WASD 移动，空格升，Ctrl 降，Shift 加速" or "已关闭",#changes)
+    end
     return spec[3]..(#changes==1 and ("  %g → %g"):format(first.old,first.new)
         or ("  已核验 %d 名玩家"):format(#changes))
 end
@@ -236,7 +263,11 @@ local function undoEntry(entry,stat,job)
                 return ok,failed
             end
             local success = pcall(function()
-                if c.stat then
+                if c.model then
+                    check(IsValid(c.p) and c.p:GetModel()==c.new,"模型已改变")
+                    c.p:SetModel(c.old)
+                    check(c.p:GetModel()==c.old,"恢复模型失败")
+                elseif c.stat then
                     local spec=stats[c.stat]
                     check(spec.global or IsValid(c.p),"目标失效")
                     check(close(spec[4](c.p),c.new),"已被其他操作改写")
@@ -315,11 +346,24 @@ local function spawn(job,s)
     check(IsValid(e),"无法创建实体")
     job.changes[#job.changes+1]={entity=e}
     if def.model then e:SetModel(def.model) pos=pos+Vector(0,0,35) end
+    if def.costume then
+        e:SetKeyValue("citizentype","4")
+        e:SetModel(def.costume)
+    end
     e:SetPos(pos)
     e:SetCreator(p)
     e:Spawn()
     e:Activate()
     check(IsValid(e) and not e:IsMarkedForDeletion(),"实体生成失败")
+    if def.costume then
+        local compatible=(e:GetModel() or ""):lower()==def.costume:lower() and e:IsNPC()
+            and e:SelectWeightedSequence(ACT_IDLE)>=0 and e:SelectWeightedSequence(ACT_WALK)>=0
+        if not compatible then
+            e:Remove()
+            table.remove(job.changes)
+            error("模型无法作为可行走 NPC，已移除。若注册为玩家模型可尝试 /wear "..s.kind,0)
+        end
+    end
     active[e]=p
     if p.AddCount then p:AddCount(group,e) end
     if p.AddCleanup then p:AddCleanup(group,e) end
@@ -333,6 +377,17 @@ local function spawn(job,s)
 end
 
 function H.execute(job,s)
+    if s.op=="characters" then return H.listCharacters(s.query or "") end
+    if s.op=="wear" then
+        local p=job.p
+        check(p:Alive(),"请先复活")
+        local old=p:GetModel()
+        p:SetModel(s.model)
+        local actual=p:GetModel()
+        if old~=actual then job.changes[#job.changes+1]={model=true,p=p,old=old,new=actual} end
+        check(actual:lower()==s.model:lower(),"玩家模型未通过核验")
+        return "已换装 · "..s.label
+    end
     if s.op=="set" then return change(job,s) end
     if s.op=="inspect" then return inspect(job,s.query) end
     if s.op=="undo" then
@@ -344,9 +399,9 @@ function H.execute(job,s)
         end
         return restore(job,s.stat)
     end
-    if s.op=="spawn" then
+    if s.op=="spawn" or s.op=="character" then
         local done=spawn(job,s)
-        if done then return s.kind.." · 已生成 "..s.made.." 个" end
+        if done then return (s.label or s.kind).." · 已生成 "..s.made.." 个" end
         job.nextAt=SysTime()+(s.made%s.count==0 and s.interval or 0.08)
         H.progress(job,s.kind.."  "..s.made.."/"..(s.count*s.waves),s.made,s.count*s.waves)
     end

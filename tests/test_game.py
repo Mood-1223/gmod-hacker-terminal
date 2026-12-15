@@ -1,18 +1,39 @@
+import json
 from pathlib import Path
 import pytest
-from lupa.lua51 import LuaRuntime
+from lupa.lua51 import LuaRuntime, lua_type
 
 ROOT = Path(__file__).resolve().parents[1]
 LUA = ROOT / "addon/lua"
 
 
-@pytest.fixture
-def game():
+def convert(value):
+    if lua_type(value) != "table":
+        return value
+    if len(value):
+        return [convert(value[i]) for i in range(1, len(value) + 1)]
+    return {k: convert(v) for k, v in value.items()}
+
+
+def new_game(configured=True, setup=""):
     vm = LuaRuntime()
     vm.globals().include = lambda name: vm.execute((LUA / name).read_text(encoding="utf-8"))
     vm.execute((ROOT / "tests/game.lua").read_text(encoding="utf-8"))
+    vm.globals().tojson = lambda v: json.dumps(convert(v), ensure_ascii=False)
+    vm.globals().fromjson = lambda raw: vm.table_from(json.loads(raw), recursive=True)
+    if configured:
+        vm.execute('''
+            disks["hacker_workshop/cloud.json"]=tojson({
+                base_url="https://cloud.test/v1",model="fast",api_key="test-secret"})
+        ''')
+    vm.execute(setup)
     vm.execute('include("hacker/server.lua"); tick()')
     return vm
+
+
+@pytest.fixture
+def game():
+    return new_game()
 
 
 def test_syntax():
@@ -76,11 +97,11 @@ def test_identity_and_batch(game):
 def test_cancel_and_late_events(game):
     game.execute('''
         request("慢一点") local id=outgoing.id
-        request("/cancel") assert(outgoing.cancel)
+        request("/cancel") assert(status()=="cancel")
         respond({{op="set",stat="time",value=0.5}},id) tick()
         assert(timescale==1)
         request("慢一点") id=outgoing.id
-        ws:onDisconnected()
+        tick(44)
         assert(status()=="error")
         tick(7) respond({{op="set",stat="time",value=0.5}},id) tick()
         assert(timescale==1)
@@ -229,90 +250,145 @@ def test_terminal_focus_history_completion_and_background(game):
     ''')
 
 
-def test_workshop_real_lua_pipeline(game):
+def test_no_key_out_of_box():
+    new_game(False).execute('''
+        request("当前状态") tick() assert(logs():find("本地模式"))
+        request("重力变成十分之一") tick() tick() assert(gravity==80)
+        request("恢复重力") tick() tick() assert(gravity==800)
+        request("生成三只僵尸") tick() tick() tick() assert(#created==3)
+        request("撤销") tick() assert(not created[1].valid)
+        request("随便写一句话") assert(status()=="error" and result():find("API"))
+        request("/check") assert(status()=="error" and #requests==0)
+    ''')
+
+
+def test_listen_host_settings_and_private_server():
+    new_game(False, 'single=false config.resources={"77","77",88,"0","123a","99"}').execute('''
+        assert(#resources==2 and resources[1]=="77" and resources[2]=="99")
+        config.private=true config.allow={"steam2"}
+        request("/health 180 @all",b) tick() assert(a.hp==180 and b.hp==180)
+        request("/health 100 @all",c) tick() assert(status()=="error" and b.hp==180)
+        assert(not control(b,"get") and not control(b,"save",{model="bad"}))
+        a.host=true
+        assert(not control(a,"get").has_key)
+        local form={base_url="https://test.example/v1/chat/completions",model="mini",
+            strong_model="big",api_key="private-credential"}
+        local res=control(a,"save",form)
+        assert(res.saved and res.has_key and res.base_url=="https://test.example/v1")
+        assert(not event[1]:find("credential") and not next(disks))
+        assert(not control(b,"get"))
+        request("同时调整跳跃和速度",b)
+        local req=requests[1]
+        assert(req.url=="https://test.example/v1/chat/completions" and req.method=="POST")
+        assert(req.headers.Authorization=="Bearer private-credential" and not req.body:find("credential"))
+        local body=fromjson(req.body)
+        assert(body.model=="big" and body.tools[1]["function"].name=="submit_plan")
+        config.allow={}
+        respond({{op="set",stat="health",value=300}}) tick()
+        assert(b.hp==180 and status()=="cancel")
+    ''')
+
+
+def test_settings_secret_lifecycle(game):
     game.execute('''
-        items={
-            ["10"]={id=10,title="Root",size=99,owner=22,updated=42,children={20}},
-            ["20"]={id=20,title="Child",size=123,owner=22,updated=10,children={}}}
-        local function work(response)
-            ws:onMessage({id=outgoing.id,work=response})
+        local path="hacker_workshop/cloud.json"
+        local info=control(a,"get")
+        assert(info.has_key and info.remember and not event[1]:find("test-secret",1,true))
+        local form={base_url="https://elsewhere.test/v1",model="mini"}
+        assert(control(a,"save",form).error)
+        form.api_key="another-secret"
+        for _,url in ipairs({"http://bad.test","https://127.0.0.1","https://a:b@host.test",
+                             "https://host.test/v1?key=abc","https://host.test:","https://..foo"}) do
+            form.base_url=url
+            assert(control(a,"save",form).error,url)
         end
-        local function reply(data)
-            data.serial=event[2].serial
-            local packet={"result",data}
-            net.ReadString=function() return table.remove(packet,1) end
-            net.handlers.hacker_control(200,a)
-            net.ReadString=function() return input end
+        form.base_url="https://test.example:8443/v1/"
+        form.remember=true
+        assert(control(a,"save",form).saved and fromjson(disks[path]).api_key==form.api_key)
+        assert(not event[1]:find("another-secret",1,true))
+        form.api_key="" form.remember=false
+        assert(control(a,"save",form).saved and not disks[path])
+        request("随便一句话")
+        assert(requests[1].headers.Authorization=="Bearer another-secret")
+        form.model="updated"
+        assert(control(a,"save",form).saved)
+        respond({{op="set",stat="health",value=219}}) tick()
+        assert(status()=="error" and a.hp==100)
+    ''')
+
+
+def test_check_synthetic_dry_run_and_json_fallback(game):
+    game.execute('''
+        gravity=500
+        request("/check")
+        assert(outgoing.world.gravity==800 and not outgoing.history and not outgoing.world.players)
+        requests[1].success(400,"tool unsupported")
+        assert(#requests==2 and not fromjson(requests[2].body).tools)
+        local message={content=tojson({steps={{op="set",stat="gravity",value=80}}})}
+        requests[2].success(200,tojson({choices={{message=message}}}))
+        tick() tick() assert(status()=="done" and gravity==500)
+        request("/check") respond({{op="spawn",kind="zombie"}}) tick()
+        assert(status()=="error" and #created==0)
+        request("/check") respond({{op="set",stat="gravity",value=0.1,mode="scale"}})
+        tick() assert(status()=="done" and gravity==500)
+    ''')
+
+
+def test_transport_failures_and_untrusted_output(game):
+    game.execute('''
+        request("修改生命")
+        requests[1].success(401,"test-secret")
+        assert(#requests==1 and status()=="error" and not logs():find("test-secret",1,true))
+        request("修改生命")
+        requests[2].failed("test-secret") assert(status()=="error")
+        request("修改生命")
+        requests[3].success(200,"invalid")
+        requests[4].success(200,"invalid")
+        assert(status()=="error" and #requests==4)
+        respond({{op="set",stat="health",value=219}},3)
+        tick() assert(a.hp==100)
+        HTTP=function() return false end
+        request("修改生命") assert(status()=="error")
+        HTTP=function() error("test-secret") end
+        request("修改生命") assert(status()=="error" and not logs():find("test-secret",1,true))
+        request("/health 150") tick() assert(a.hp==150)
+    ''')
+
+
+def test_api_form_is_owner_only_and_clears_secret(game):
+    game.execute('''
+        local methods,entries={},{}
+        local panel={__index=function(_,k) return methods[k] or function() end end}
+        local function make() return setmetatable({valid=true},panel) end
+        function methods:Add(kind)
+            local item=make()
+            if kind=="DTextEntry" then entries[#entries+1]=item end
+            if kind=="DCheckBoxLabel" then remember=item end
+            if kind=="DButton" then apply=item end
+            return item
         end
-        game.MountGMA=function(path) return true,{"models/test.mdl"} end
-        file.Exists=function() return true end
-        util.IsValidProp=function() return true end
-        request("/install 10")
-        assert(outgoing.work.graph["10"].deps[1]=="20")
-        work({need={"20","10"}})
-        assert(event[1]=="download" and event[2].key=="20")
-        reply({path="cache/workshop/20.gma"})
-        assert(event[2].key=="10")
-        reply({path="cache/workshop/10.gma"})
-        assert(outgoing.work.op=="install" and outgoing.work.paths["10"]=="cache/workshop/10.gma")
-        work({count=2,order={"20","10"},mounts={
-            {name="20-abc.dat",probe="materials/child.vtf",key="20"},
-            {name="10-def.dat",probe="models/test.mdl",key="10"}}})
-        assert(event[1]=="mount" and event[2].key=="20")
-        reply({ok=true})
-        assert(event[1]=="mount" and event[2].key=="10")
-        reply({ok=true})
-        assert(outgoing.work.op=="verify")
-        work({message="ok"})
-        assert(status()=="done")
-        request("/spawn ws10") tick()
-        assert(#created==1 and outgoing.work.op=="touch")
-        request("/install 10")
-        work({need={"10"}})
-        request("/cancel")
-        local id=outgoing.id
-        reply({path="cache/workshop/10.gma"})
-        assert(outgoing.id==id and status()=="cancel")
-    ''')
-
-
-def test_workshop_permissions_and_failed_probe(game):
-    game.execute('''
-        single=false config.private=true config.allow={"steam1"}
-        request("/pin 10") assert(status()=="error" and not outgoing)
-        config.managers={"steam1"}
-        request("/pin 10") assert(outgoing.work.op=="pin")
-        local packet={"save",{api_key="fake"}}
-        net.ReadString=function() return table.remove(packet,1) end
-        net.handlers.hacker_control(100,a)
-        assert(not outgoing.settings)
-        local mount=include("hacker/mount.lua")
-        game.MountGMA=function() return true,{"models/other.mdl"} end
-        file.Exists=function() return false end
-        assert(not mount({name="10-abc.dat",probe="models/foo.mdl"},{}))
-        assert(not mount({name="../../a.dat",probe="models/foo.mdl"},{}))
-    ''')
-
-
-def test_single_player_settings_bypass_chat(game):
-    game.execute('''
-        local form={model="test",api_key="dummy"}
-        local packet={"save",form}
-        net.ReadString=function() return table.remove(packet,1) end
-        net.handlers.hacker_control(200,a)
-        assert(outgoing.settings==form and not outgoing.request and not outgoing.history)
-        ws:onMessage({id=outgoing.id,settings={has_key=true,model="test"}})
-        assert(event[1]=="api" and event[2].saved and not event[2].settings.api_key)
-    ''')
-
-
-def test_install_by_keyword_distinct_from_find(game):
-    game.execute('''
-        items={["10"]={id=10,title="Dragon",size=99,owner=22,updated=42,children={}}}
-        request("/find dragon") tick() callback({results={10}})
-        assert(status()=="done" and not outgoing)
-        request("/install dragon") callback({results={10}})
-        assert(outgoing.work.op=="prepare" and outgoing.work.key=="10")
-        ws:onMessage({id=outgoing.id,work={need={"10"}}})
-        assert(event[1]=="download")
+        function methods:GetTall() return 660 end
+        function methods:SetText(s) self.value=s end
+        function methods:GetText() return self.value end
+        function methods:SetChecked(b) self.checked=b end
+        function methods:GetChecked() return self.checked end
+        function methods:SetEnabled(b) self.enabled=b end
+        single=false
+        LocalPlayer=function() return a end
+        ScrW=function() return 1080 end
+        Color=function(...) return {...} end
+        vgui={Create=make}
+        net.SendToServer=function() sent=event end
+        include("hacker/client.lua")
+        hook.HackerSettings(make()) assert(not sent)
+        a.host=true
+        hook.HackerSettings(make()) assert(sent[1]=="get" and not apply.enabled)
+        input=tojson({model="fast",base_url="https://test.example/v1",has_key=true,remember=false})
+        net.handlers.hacker_control()
+        assert(apply.enabled and entries[4]:GetText()=="" and not remember:GetChecked())
+        entries[4]:SetText("fake-key")
+        apply.DoClick()
+        local form=fromjson(sent[2])
+        assert(sent[1]=="save" and form.api_key=="fake-key" and form.model=="fast" and not form.remember)
+        assert(not apply.enabled and entries[4]:GetText()=="")
     ''')

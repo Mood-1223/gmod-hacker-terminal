@@ -117,7 +117,7 @@ function H.discover(job,s,done)
                         local summary=title.."  #"..item.id.." · "..(installed[item.id] and "已挂载" or "候选")
                             .."\n"..(relevance>=1 and "标题/ID 匹配" or "描述匹配").." · "..rating.." · "..date
                             .." · 预计新增 "..size(bytes).."\n依赖/合集成员 · "..deps
-                        ranked[#ranked+1]={weight=weight,text=summary,id=item.id,complete=unknown==0 and not cycle}
+                        ranked[#ranked+1]={weight=weight,text=summary}
                     end
                 end
             end
@@ -126,12 +126,7 @@ function H.discover(job,s,done)
                 return done(errors==0,errors>0 and "Workshop 详情查询失败" or "没有相关且可用的候选，未安装")
             end
             for i=1,math.min(3,#ranked) do H.notice(job.p,ranked[i].text) end
-            if H.shouldInstall(job) and ranked[1].complete then
-                job.searching=false
-                H.install(job,ranked[1].id,false,done)
-                return
-            end
-            done(true,"已列出 "..math.min(3,#ranked).." 项 · 兼容性待核验。输入 /install ID 安装纯资源及依赖。")
+            done(true,"已列出 "..math.min(3,#ranked).." 项 · 按 ID 前往创意工坊查看，未自动安装")
         end
 
         -- Fetch a breadth layer at a time. No synchronous recursion over external graphs.

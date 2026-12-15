@@ -9,3 +9,7 @@ bridge/config.json
 *_legacy.bin
 **/data/hacker/
 .venv-*/
+
+**/data/hacker_workshop/
+cloud.json
+access.json

@@ -14,7 +14,7 @@ local codes={log={"SYS",cyan},you={"YOU",mint},done={"END",mint},cancel={"BRK",y
     error={"ERR",red},ask={"ASK",yellow}}
 local commands={"/status","/players","/nearby","/spawn zombie 3 2","/gravity 80","/time 0.5",
     "/speed 500 @me","/jump 350 @me","/health 100 @me","/armor 100 @me",
-    "/install ","/update ","/addons","/updates","/pin ","/unpin ","/remove ","/cleanup","/find ","/local ","/undo","/cancel","/clear"}
+    "/check","/find ","/local ","/undo","/cancel","/clear"}
 
 local function rect(x,y,w,h,color)
     surface.SetDrawColor(color)
@@ -170,10 +170,10 @@ local function toggle()
         label(">","HK.Name",32,height-47,mint)
     end
     button("F8  ×",w-75,14,55,dim,toggle)
-    if game.SinglePlayer() then
+    if game.SinglePlayer() or (IsValid(LocalPlayer()) and LocalPlayer():IsListenServerHost()) then
         button("API",w-146,14,60,cyan,function() hook.Run("HackerSettings",frame) end)
     end
-    button("资源",w-214,14,60,mint,function() send("/addons") end)
+    button("状态",w-214,14,60,mint,function() send("/status") end)
     button("撤销",w-162,h-142,66,cyan,function() send("/undo") end)
     button("取消",w-86,h-142,66,yellow,function() send("/cancel") end)
     button("发送  ↵",w-106,h-63,79,mint,function() send(entry:GetValue()) end,true)
@@ -186,8 +186,8 @@ local function toggle()
     bar.Paint=function() end
     bar.btnGrip.Paint=function(_,bw,bh) rect(0,0,bw,bh,cyan) end
     if #rows==0 then
-        log("log","HACK THE WORLD. REWRITE THE RULES.\n试试「把重力变成原来的十分之一」，然后说「恢复刚才的重力」。")
-        log("log","自然语言会将指令、近期上下文和游戏状态交给配置的模型。输入 /status 可在本地自检。")
+        log("log","HACK THE WORLD. REWRITE THE RULES.\n直接试试「生成三只僵尸」或「重力变成十分之一」，再输入「撤销」。")
+        log("log","单机和房主可点 API 设置模型。云端会收到请求、近期对话和游戏摘要。/check 可测试连接，/find 可搜索创意工坊。")
     else for _,row in ipairs(rows) do render(row) end end
 
     entry=frame:Add("DTextEntry")

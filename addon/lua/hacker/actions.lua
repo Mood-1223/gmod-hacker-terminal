@@ -30,7 +30,6 @@ function H.kinds()
             out[alias] = {npc=class}
         end
     end
-    for alias,def in pairs(H.models or {}) do out[alias]=def end
     return out
 end
 
@@ -127,12 +126,19 @@ end
 
 function H.prepare(job,steps)
     check(type(steps)=="table" and #steps>=1 and #steps<=6,"计划长度无效")
+    for i in pairs(steps) do check(bounded(i,1,#steps),"计划必须为连续数组") end
     local total, searches, gravity = 0,0,0
     for _,s in ipairs(steps) do
         check(type(s)=="table" and keys[s.op],"未授权的操作")
         for k in pairs(s) do
             check(type(k)=="string" and (k=="op" or k=="approximate" or
                 (not k:find("%s") and (" "..keys[s.op].." "):find(" "..k.." ",1,true))),"不支持的参数")
+        end
+        for _,k in ipairs({"target","kind","attitude","query","scope","stat","mode"}) do
+            check(s[k]==nil or (type(s[k])=="string" and #s[k]>0 and #s[k]<=300 and not s[k]:find("%c")),"字段类型错误")
+        end
+        for _,k in ipairs({"count","waves","interval"}) do
+            check(s[k]==nil or type(s[k])=="number","无效的数量")
         end
         check(s.approximate==nil or type(s.approximate)=="boolean","标记错误")
         if s.op=="undo" then
@@ -165,7 +171,7 @@ function H.prepare(job,steps)
                 check(s.scope==nil or s.scope=="auto" or s.scope=="local" or s.scope=="workshop","搜索范围错误")
             else check(#steps==1,"澄清问题须独立返回") end
         end
-        if job.named and s.op=="set" and s.players then
+        if job.named and s.players then
             for _,p in ipairs(s.players) do
                 check(job.named[p],"计划超出 @ 指定玩家范围，已拒绝")
             end
@@ -315,7 +321,6 @@ local function spawn(job,s)
     e:Activate()
     check(IsValid(e) and not e:IsMarkedForDeletion(),"实体生成失败")
     active[e]=p
-    if def.key and not s.made then H.used(def.key) end
     if p.AddCount then p:AddCount(group,e) end
     if p.AddCleanup then p:AddCleanup(group,e) end
     for _,target in ipairs(s.players or {}) do

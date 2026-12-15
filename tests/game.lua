@@ -16,6 +16,7 @@ function Angle() return {Forward=Vector} end
 local function makePlayer(id,name)
     local p={valid=true,name=name,id=id,speed=350,hp=100,armor=25,jump=180}
     function p:SteamID64() return "steam"..id end
+    function p:IsListenServerHost() return self.host==true end
     function p:UserID() return self.id end
     function p:Nick() return self.name end
     function p:IsPlayer() return true end
@@ -49,9 +50,16 @@ end
 game={SinglePlayer=function() return single end,GetMap=function() return "gm_flatgrass" end,
     SetTimeScale=function(v) timescale=v end, GetTimeScale=function() return timescale end,
     IsInWorld=function() return true end}
-config={token=string.rep("x",64)}
-file={Read=function() return config end}
-util={IsInWorld=function() return true end,AddNetworkString=function() end,JSONToTable=function(t) return t end,TableToJSON=function(t) return t end,
+config={}
+disks={}
+file={Read=function(path) if path=="hacker_workshop/access.json" then return config end return disks[path] end,
+    Write=function(path,data) disks[path]=data return true end,
+    CreateDir=function() end,Exists=function(path) return disks[path]~=nil end,Delete=function(path) disks[path]=nil end}
+resources={}
+resource={AddWorkshop=function(id) table.insert(resources,id) end}
+util={IsInWorld=function() return true end,AddNetworkString=function() end,
+    JSONToTable=function(t) if type(t)=="table" then return t end return fromjson(t) end,
+    TableToJSON=function(t) return tojson(t) end,
     IsValidModel=function() return true end,TraceLine=function() return {HitPos=Vector(),Hit=true} end,
     TraceHull=function() return {Hit=occupied} end}
 hook={Add=function(event,name,fn) hook[event]=fn end}
@@ -60,11 +68,23 @@ net={handlers={},Receive=function(name,fn) net.handlers[name]=fn receive=fn end,
     Start=function() event={} end,WriteString=function(v) table.insert(event,v) end,
     WriteUInt=function(v) table.insert(event,v) end,Send=function(p) table.insert(events,event) end}
 undo={Create=function() end,SetPlayer=function() end,Finish=function() end,AddFunction=function(fn) native=fn end}
-GWSockets={createWebSocket=function()
-    ws={setHeader=function() end,open=function(self) self:onConnected() end,
-        write=function(_,data) outgoing=data end,closeNow=function() end}
-    return ws
-end}
+requests={}
+function HTTP(req)
+    requests[#requests+1]=req
+    local body=fromjson(req.body)
+    outgoing=fromjson(body.messages[2].content)
+    outgoing.id=#requests
+    return true
+end
+function control(p,op,values)
+    local packet={op,tojson(values or {})}
+    local previous=net.ReadString
+    net.ReadString=function() return table.remove(packet,1) end
+    local n=#events
+    net.handlers.hacker_control(100,p)
+    net.ReadString=previous
+    if #events>n then return fromjson(event[1]) end
+end
 D_LI=3 D_HT=1
 created={}
 ents={FindInSphere=function() return {} end}
@@ -89,7 +109,11 @@ function tick(delta)
     hook.Think()
 end
 function request(text,p) input=text now=now+1 receive(#text*8+8,p or a) end
-function respond(steps,id) ws:onMessage({id=id or outgoing.id,steps=steps}) end
+function respond(steps,id)
+    local fn={name="submit_plan",arguments=tojson({steps=steps})}
+    local message={tool_calls={{["function"]=fn}}}
+    requests[id or #requests].success(200,tojson({choices={{message=message}}}))
+end
 function status() return events[#events][1] end
 function result() return events[#events][2] end
 function logs()

@@ -1,42 +1,37 @@
--- Never accept download, mount or credential requests from multiplayer servers.
-if not game.SinglePlayer() then return end
-local mount=include("hacker/mount.lua")
-local loaded={}
-local modal,fields,notice
-
+-- Only the local owner gets the credential form. The server checks again.
+local modal,fields,notice,remember,save
+local function owner()
+    return game.SinglePlayer() or (IsValid(LocalPlayer()) and LocalPlayer():IsListenServerHost())
+end
 local function send(kind,value)
+    if not owner() then return end
     net.Start("hacker_control")
     net.WriteString(kind)
-    net.WriteString(util.TableToJSON(value))
+    if value then net.WriteString(util.TableToJSON(value)) end
     net.SendToServer()
 end
 
 net.Receive("hacker_control",function()
-    if not game.SinglePlayer() then return end
-    local kind=net.ReadString()
-    local data=util.JSONToTable(net.ReadString())
-    if not data then return end
-    if kind=="api" and IsValid(modal) then
-        if data.error then notice:SetText(data.error) return end
-        local cfg=data.settings
-        for key,entry in pairs(fields) do entry:SetText(cfg[key] or "") end
-        notice:SetText(data.saved and "已保存，后续请求立即使用新配置" or
-            (cfg.has_key and "已有密钥，留空可保留。切换地址需重新填写。" or "请填写接口、模型名和密钥"))
-    elseif kind=="download" and type(data.key)=="string" and data.key:match("^%d+$") then
-        local function report(path) send("result",{serial=data.serial,path=path}) end
-        if not steamworks.DownloadUGC or steamworks.IsSubscribed(data.key) then report() return end
-        steamworks.DownloadUGC(data.key,function(path)
-            if game.SinglePlayer() then report(path) end
-        end)
-    elseif kind=="mount" then
-        local ok=mount(data,loaded)
-        send("result",{serial=data.serial,ok=ok})
+    if not owner() or not IsValid(modal) then return end
+    local data=util.JSONToTable(net.ReadString(),false,true)
+    if not data then notice:SetText("读取配置失败") return end
+    save:SetEnabled(true)
+    if data.error then notice:SetText(data.error) return end
+    for key,input in pairs(fields) do input:SetText(data[key] or "") end
+    remember:SetChecked(data.remember==true)
+    if data.saved then
+        notice:SetText((data.remember and "已保存到本机" or "仅在当前地图生效").." · /check 测试模型")
+    elseif data.has_key then
+        notice:SetText("密钥已设置，留空可保留。更换地址请重新输入。")
+    else
+        notice:SetText("向所选服务发送指令和游戏摘要，调用可能计费。")
     end
 end)
 
 hook.Add("HackerSettings","hacker_api_tab",function(parent)
+    if not owner() then return end
     if IsValid(modal) then modal:MakePopup() return end
-    local w,h=math.min(550,ScrW()-28),math.min(445,ScrH()-20)
+    local w,h=math.min(550,ScrW()-28),math.min(495,parent:GetTall()-16)
     modal=vgui.Create("DFrame",parent)
     modal:SetSize(w,h)
     modal:Center()
@@ -50,13 +45,13 @@ hook.Add("HackerSettings","hacker_api_tab",function(parent)
         surface.DrawRect(0,0,width,height)
         surface.SetDrawColor(green)
         surface.DrawRect(0,0,width,3)
-        draw.SimpleText("API   //   模型设置","HK.Body",22,15,green)
+        draw.SimpleText("API   //   云端模型 · Chat Completions","HK.Body",22,15,green)
     end
     fields={}
-    local stride=(h-142)/4
-    for i,pair in ipairs({{"base_url","API 根地址 · 不包含 /chat/completions"},{"model","默认模型"},
-        {"strong_model","复杂任务模型 · 可选"},{"api_key","API Key · 单机本地保存"}}) do
-        local y=49+(i-1)*stride
+    local stride=(h-175)/4
+    for i,pair in ipairs({{"base_url","HTTPS 根地址 · 请核对服务商域名"},{"model","默认模型 ID"},
+        {"strong_model","复杂任务模型 ID · 可选"},{"api_key","API Key · 仅在可信的本机环境输入"}}) do
+        local y=46+(i-1)*stride
         local title=modal:Add("DLabel")
         title:SetFont("HK.Small")
         title:SetTextColor(cyan)
@@ -77,26 +72,33 @@ hook.Add("HackerSettings","hacker_api_tab",function(parent)
             end
         end
     end
+    remember=modal:Add("DCheckBoxLabel")
+    remember:SetPos(23,h-126)
+    remember:SetText("记住密钥（本机明文，其他插件可能读取）")
+    remember:SetFont("HK.Small")
+    remember:SizeToContents()
     notice=modal:Add("DLabel")
-    notice:SetPos(23,h-93)
-    notice:SetSize(w-46,37)
+    notice:SetPos(23,h-99)
+    notice:SetSize(w-46,38)
     notice:SetWrap(true)
     notice:SetFont("HK.Small")
-    notice:SetText("正在读取桥接配置…")
-    local save=modal:Add("DButton")
-    save:SetText("保存到本机")
+    notice:SetText("正在读取本机配置…")
+    save=modal:Add("DButton")
+    save:SetText("应用设置")
     save:SetFont("HK.Body")
-    save:SetPos(23,h-50)
+    save:SetPos(23,h-52)
     save:SetSize(w-46,34)
+    save:SetEnabled(false)
     save.DoClick=function()
-        local values={}
-        for k,entry in pairs(fields) do
-            values[k]=string.Trim(entry:GetText())
+        local values={remember=remember:GetChecked()}
+        for k,input in pairs(fields) do
+            values[k]=string.Trim(input:GetText())
             if #values[k]>1024 then notice:SetText("字段过长") return end
         end
+        save:SetEnabled(false)
+        notice:SetText("等待本机确认…")
         send("save",values)
         fields.api_key:SetText("")
-        notice:SetText("等待桥接确认…")
     end
-    send("get",{})
+    send("get")
 end)

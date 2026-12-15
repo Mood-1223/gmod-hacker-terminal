@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Hacker Terminal — F8</title>
+  <rect width="512" height="512" fill="#070e15"/>
+  <path fill="#0d222b" d="M0 0h382L0 382zM512 512H132l380-380z"/>
+  <path fill="#08151e" stroke="#215264" stroke-width="4" d="M39 102l63-63h371v368l-66 66H39z"/>
+  <path stroke="#477382" stroke-width="3" d="M39 118h434M39 393h434"/>
+  <path fill="#53ffb0" d="M34 98l64-64h127v10H103l-59 59v55H34zM478 414l-64 64H287v-10h122l59-59v-54h10z"/>
+  <path fill="#ffdc53" d="M116 68h16l-13 24h-16zm25 0h16l-13 24h-16zm25 0h16l-13 24h-16z"/>
+  <path fill="#58dbf6" d="M367 60h31v8h-22v9h18v8h-18v16h-9zM404 60h32v41h-32z"/>
+  <path fill="#08151e" d="M413 68h14v9h-14zm0 17h14v8h-14z"/>
+  <path fill="#136479" d="M90 185l44-32 133 109-133 109-44-32 96-77zM240 325h167v46H240z"/>
+  <path fill="#53ffb0" d="M99 175l44-32 133 109-133 109-44-32 96-77z"/>
+  <path fill="#58dbf6" d="M249 315h167v46H249z"/>
+  <path fill="#ffdc53" d="M380 315h36v46h-36z"/>
+  <path fill="#58dbf6" d="M85 428h96v9H85zm106 0h22v9h-22zm32 0h10v9h-10z"/>
+  <path fill="#285061" d="M247 428h136v9H247z"/>
+</svg>

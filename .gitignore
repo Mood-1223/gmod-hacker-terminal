@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+bridge/config.json
+*.zip
+*.gma
+*.dat
+*_legacy.bin
+**/data/hacker/
+.venv-*/

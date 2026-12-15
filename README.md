@@ -1,39 +1,66 @@
-# HACKER // World Terminal
+<img align="right" src="docs/workshop.jpg" width="112" alt="Hacker Terminal 像素手套">
+
+# Hacker Terminal for Garry’s Mod
+
+**简体中文** · [English](README.en.md)
 
 **HACK THE WORLD. REWRITE THE RULES.**
 
-面向 Garry's Mod 单机 Sandbox 和明确授权私服的 P0–P3 版本。按 F8 打开终端，输入中文或英文指令。云端模型负责选择工具，实际操作和结果核验都在游戏服务端完成。Workshop 支持检索、安装纯资源、核验、使用统计和闲置清理。
+在单机 Sandbox 或已授权的私人服务器里按 **F8**，输入「把重力降到现在的十分之一」，再说「恢复刚才的重力」。模型把请求转换为操作计划，游戏服务端校验目标、参数和权限后执行。模型不能直接运行 Lua。
 
-## 安装
+## 选择版本
 
-在运行游戏服务端的机器上安装 Python 3.10 或更新版本。单机就在游戏电脑上操作。以下命令在解压后的项目根目录运行，Linux 可将 `python` 换为 `python3`。
+| 版本 | 适合谁 | 运行条件 |
+| --- | --- | --- |
+| [Workshop 独立版](https://github.com/Mood-1223/gmod-hacker-terminal/tree/codex/workshop-standalone) | 想快速开玩、直接在游戏里设置云端模型，或只需搜索创意工坊 | 仅 Garry’s Mod |
+| [增强版](https://github.com/Mood-1223/gmod-hacker-terminal/tree/main) | 需要自动下载、检查依赖、挂载纯资源包和清理闲置副本 | Python 3.10+、服务端 GWSockets 和本机桥接程序 |
 
-1. 从 [GWSockets 1.3.0 发布页](https://github.com/FredyH/GWSockets/releases/tag/1.3.0) 下载适配**游戏服务端进程**系统和位数的模块，放进 `garrysmod/lua/bin/`。例如 Windows 64 位进程用 `gmsv_gwsockets_win64.dll`。Linux 版本也使用 .dll 扩展名。安装包未捆绑二进制模块。
-2. 指定包含 `addons` 和 `lua` 的目录运行安装脚本。第一次执行会生成随机桥接令牌并复制 Addon。再次执行会更新本项目同名文件，保留已有权限配置。
+两个版本共用插件路径和网络消息。**一次只启用一个版本**，换版时先移走旧的 `addons/hacker_terminal` 文件夹。界面目前以中文为主，斜杠命令使用英文。
 
-   ```powershell
-   python install.py "D:\SteamLibrary\steamapps\common\GarrysMod\garrysmod"
-   ```
+## 安装增强版
 
-   ```bash
-   python3 install.py "$HOME/.local/share/Steam/steamapps/common/GarrysMod/garrysmod"
-   ```
+**当前分支为 `main`。** [下载增强版源码 ZIP](https://github.com/Mood-1223/gmod-hacker-terminal/archive/refs/heads/main.zip)。如果只想用 F8 和云端模型，可直接[下载独立版](https://github.com/Mood-1223/gmod-hacker-terminal/archive/refs/heads/codex/workshop-standalone.zip)并按[独立版说明](https://github.com/Mood-1223/gmod-hacker-terminal/tree/codex/workshop-standalone)安装。
 
-3. Windows 双击 `run.bat`，Linux 运行 `bash run.sh`。首次启动会创建虚拟环境并安装 aiohttp。保持桥接运行，监听地址为 `127.0.0.1:18765`。尚未配置模型也能启动并管理资源。
-4. 重启 GMod，进入单机 Sandbox，按 F8 或使用控制台命令 `hacker_terminal`。点右上角 **API**，填写 OpenAI 兼容服务根地址、默认模型和密钥，按「保存到本机」。例如使用 OpenAI 时根地址为 `https://api.openai.com/v1`。使用其他服务时更换为对应服务商地址。桥接自动追加 `/chat/completions`。
-5. 输入 `/status` 查看连接情况，再试「把重力降到现在的十分之一」和「恢复刚才的重力」。选择「资源」查看管理清单。
+### 1. 安装依赖并启动桥接
 
-**升级旧版** 请重新运行安装脚本，绑定游戏目录。保留原来的 `bridge/config.json`，否则生成的新令牌可能与游戏端不匹配。管理器依赖桥接和 GWSockets，普通本地命令和 `/find` 不依赖模型或桥接。
+在运行游戏服务端的机器上安装 Python 3.10 或更高版本。单机就在游戏电脑上操作。下载 [GWSockets 1.3.0](https://github.com/FredyH/GWSockets/releases/tag/1.3.0) 中匹配**服务端进程系统和位数**的模块，放到 `garrysmod/lua/bin/`。例如 Windows 64 位进程使用 `gmsv_gwsockets_win64.dll`。
 
-### API 表单和密钥
+解压源码，在项目根目录运行对应命令。将示例路径改成实际包含 `addons` 和 `lua` 的 `garrysmod` 目录。
 
-表单仅限单机。密钥通过单机游戏服务端转交给本机桥接，明文写入本机 `bridge/config.json`，不会回填、进入对话或提交到仓库。保存后后续请求立即使用新配置。留空保留已有密钥，切换服务地址时必须重新填写。只在信任其他已安装 Addon 时使用游戏内表单。私服应直接在桥接机器上编辑配置文件后重启，勿向远程玩家发送密钥。
+**Windows · PowerShell**
 
-还可以直接设置 `base_url`、`model`、`api_key` 和可选的 `strong_model`。模型必须支持函数调用和嵌套对象数组。复杂请求和一次格式纠错可使用第二个模型。环境变量优先时表单只读。
+```powershell
+python install.py "D:\SteamLibrary\steamapps\common\GarrysMod\garrysmod"
+.\run.bat
+```
 
-### 云端自检
+**Linux · Bash**
 
-启动脚本已安装依赖后，可另开终端执行其一。自检向配置的模型发送一条合成请求，校验计划是否能让重力从 800 变成 80。不会修改游戏，云端可能计费。计划格式无效时最多重试一次。
+```bash
+python3 install.py "$HOME/.local/share/Steam/steamapps/common/GarrysMod/garrysmod"
+bash run.sh
+```
+
+安装器复制插件并生成配对令牌。启动脚本会创建虚拟环境、安装 aiohttp，并在 `127.0.0.1:18765` 启动桥接。游戏期间保持该窗口运行。升级时保留 `bridge/config.json` 并重新运行安装器，以免令牌不匹配。
+
+### 2. 不用密钥，先验证游戏操作
+
+重启 GMod，进入单机 Sandbox，按 **F8** 或在游戏控制台运行 `hacker_terminal`。输入 `/status` 查看桥接状态。对准空地输入 `/spawn zombie 3`，再输入 `/undo`。即使桥接离线，本地游戏命令和 `/find` 仍可用。管理资源需要桥接，无需模型。
+
+### 3. 连接模型
+
+单机打开 **F8 → API**，填写服务根地址、模型 ID 和密钥，点击「保存到本机」。例如填写 `https://api.openai.com/v1`，桥接会追加 `/chat/completions`。模型需支持 OpenAI 兼容的工具调用和嵌套对象数组。可填写 `strong_model` 处理复杂任务和一次格式纠错。远程服务使用 HTTPS，本机回环地址也支持 HTTP。
+
+试试「把 @Alice 的跑速翻倍」或「来三波僵尸，每波四只，间隔五秒」。模型可以组合工具、给出近似效果，或查询缺失的资源。终端显示每一步的执行和核验结果。
+
+<details>
+<summary>密钥、环境变量和云端自检</summary>
+
+单机表单将密钥明文保存在 `bridge/config.json`。留空沿用原密钥，更换服务地址需重填。服务端可直接修改配置后重启桥接，字段见[配置示例](bridge/config.example.json)。保留现有 `token` 和 `game_dir`。
+
+`HACKER_BASE_URL`、`HACKER_MODEL`、`HACKER_STRONG_MODEL`、`HACKER_API_KEY` 优先于文件，设置任一项会禁止表单保存。`HACKER_TOKEN` 用于桥接认证，必须与游戏端配置一致。请勿将令牌或密钥写入客户端 Lua、聊天框、发布包或 Issue。
+
+运行启动脚本安装依赖后，另开终端按系统选择一条命令。它会调用模型验证模拟重力 800 → 80，不连接游戏，可能计费。
 
 ```powershell
 .venv\Scripts\python.exe -m bridge.server --check
@@ -43,86 +70,89 @@
 .venv/bin/python -m bridge.server --check
 ```
 
-配置支持环境变量 `HACKER_BASE_URL`、`HACKER_MODEL`、`HACKER_STRONG_MODEL`、`HACKER_API_KEY`、`HACKER_TOKEN`。远程服务必须使用 HTTPS。兼容本机回环地址的 HTTP 模型接口。令牌只用于游戏与桥接认证，更新时须两端一致。不要把云端密钥放进 Lua、玩家客户端或安装包。
+</details>
 
-### 私服
+**数据与费用**　模型服务会收到你的指令、最近至多六条任务记录、地图、玩家名和编号、角色属性等信息。请求和重试可能计费。请告知同局玩家，使用限额密钥，并仅在可信插件环境输入凭据。
 
-默认只允许单机。私服管理员可编辑 `garrysmod/data/hacker/config.json`，保留 `token`，将 `private` 改为 `true`，并将授权操作者的 SteamID64 字符串放入 `allow` 数组。空名单拒绝所有多人请求。更改后重启服务器。授权者能够修改全局规则、影响其他玩家并产生云端费用，只应授权可信参与者。
+## 终端速查
 
-如需使用已安装的第三方 NPC，可在同一文件中将 `npcs` 设成如 `{"visitor":"npc_example"}` 的别名映射。请换成已审核且已注册在 NPC 列表的实际类别。仅适合可直接生成的标准 NPC，依赖专用生成器的插件需要另写适配。未经配置的注册类只能查询。
+按 **F8** 开关窗口。输入 `@` 或 `/`，用方向键选择、Tab 补全。没有补全项时，上下键浏览历史。用 `/players` 查编号，重名时用 `@#2`，多人可写 `@#2,@#3`。
 
-## Workshop 管理
+| 命令 | 效果 |
+| --- | --- |
+| `/status`、`/players`、`/nearby` | 查看地图和自身状态、玩家编号、附近实体 |
+| `/gravity 80`、`/time 0.5` | 设置全局重力（0–3000）或时间倍率（0.1–3） |
+| `/speed 500 @me`、`/jump 300 @all` | 设置自己的跑速（50–1500）或全员跳跃力（10–1000） |
+| `/health 150 @#2`、`/armor 80 @me` | 设置生命值（1–500）或护甲（0–500） |
+| `/spawn zombie 3 2` | 每波 3 只，共 2 波。每波最多 8 个，最多 5 波，单任务上限 24 个 |
+| `/local dragon`、`/find dragon` | 搜索本地内容或只读查询创意工坊，后者也接受数字 ID |
+| `/cancel`、`/undo`、`/undo gravity` | 停止后续步骤、撤销最近的变更、仅恢复最近的重力修改 |
+| `/clear` | 清空对话上下文，保留撤销记录 |
 
-| 命令 | 行为 |
-|---|---|
-| `/find dragon` | 仅推荐，显示匹配理由、大小、评分、候选 ID 与依赖 |
-| `/install 1647984426` | 核对指定条目，解析完整声明依赖，自动下载、检查、安装并尝试挂载 |
-| `/install 关键词` | 选择检索排名第一且依赖可核实的候选。结果不合适时可改用数字 ID |
-| `/addons` | 挂载状态、大小、使用次数、最近使用、固定及依赖情况 |
-| `/pin ID`、`/unpin ID` | 固定或取消固定。依赖项随其受保护 |
-| `/updates`、`/update ID` | 查看更新、核对后更新。当前已挂载、固定、作者变化或存在其他引用时拒绝替换 |
-| `/remove ID`、`/cleanup` | 移除未受保护的管理副本、按闲置策略回收。均不会取消订阅 |
-| `/spawn ws1647984426` | 若管理器已为可用物理模型报告此别名，即可直接生成。首次生成会记录本次使用和依赖使用 |
+可生成的内置类别有 `zombie`、`fast_zombie`、`headcrab`、`citizen`、`crow`、`antlion`、`crate`、`barrel` 和 `chair`。
 
-### 从搜索到安装
+每人同时运行一个任务，每个计划最多六步。关窗后任务继续。取消不会自动回滚，也无法撤回已发出的云端请求。撤销只针对自己的操作，遇到属性冲突、玩家离线或实体消失时可能无法恢复。换图后记录失效。
 
-自然语言以「安装」「帮我安装」「下载并安装」或 `install ` 开头时，如果模型选择了 Workshop 检索，会自动尝试首个候选。其他请求默认仅推荐。可在游戏端 `garrysmod/data/hacker/config.json` 设 `auto_install` 为 `true`，允许其他自然语言请求也自动安装检索结果。明确的 `/find` 始终只读。用数字 ID 可跳过模型和排名。
+## 创意工坊资源管理
 
-单机默认调用 [DownloadUGC](https://wiki.facepunch.com/gmod/steamworks.DownloadUGC)，不会主动订阅。桥接只从指定游戏的缓存或相应 Steam Workshop 条目读取，在 `garrysmod/data/hacker/packages/` 管理自有副本与清单。若回调路径无法识别，可配置下面的 SteamCMD 并在游戏端设置 `use_steamcmd` 为 `true`。下载和校验都在后台完成。安装中的取消阻止后续步骤，已提交的副本不会自动回滚，Steam 自身下载可能还会继续。
+建议先用 `/find dragon` 看候选、大小和已声明依赖，再用 `/install ID` 指定条目。下表中的 `ID` 需替换为数字 Workshop ID。
 
-依赖按先后顺序处理，去重，最多 32 个节点。已挂载的外部内容仅作为外部引用，未启用的订阅需手动启用。图中缺项、循环、禁用、大小异常、相同资源路径冲突或数据校验失败会停止。零体积且有成员的节点仅作集合处理。清单记录版本、作者、SHA-256、文件索引及依赖。未声明的前置游戏或插件无法自动推断。
+| 命令 | 用途 |
+| --- | --- |
+| `/install ID`、`/install dragon` | 按 ID 安装，或在排名第一的候选依赖信息完整时尝试安装 |
+| `/addons` | 查看受管副本的挂载状态、大小、使用次数、最近使用时间和依赖 |
+| `/pin ID`、`/unpin ID` | 固定或取消固定，避免自动清理重要内容 |
+| `/updates`、`/update ID` | 检查更新，或更新指定条目。已挂载、固定、作者变化或被其他包依赖时可能拒绝替换 |
+| `/remove ID`、`/cleanup` | 移除未受保护的副本，或按闲置策略执行清理 |
+| `/spawn wsID` | 仅在管理器报告了相应模型别名时使用，按终端显示的完整命令生成道具 |
 
-只允许 GMAD v3 模型、材质和音频白名单，兼容 SteamCMD 的旧 LZMA 包装。**包含 Lua、二进制模块、地图或未认可文件的包会被拒绝，需另行人工审查。** 文件检查不能保证第三方资源安全。单机需服务器和客户端均能探测到目标资源才报告通过。检查以每包一个代表文件为限，优先检测模型。实际显示或行为仍受地图、缓存、其他插件影响。重开游戏后用 `/install ID` 重新核验和挂载现有副本，版本与摘要一致时免下载。固定只影响回收。
+资源管理员的自然语言请求以「安装」「帮我安装」「下载并安装」或英文 `install` 加空格开头时，如果模型选择创意工坊检索，可能自动安装首个候选。默认 `auto_install` 为 `false`。在游戏端配置中启用后，其他检索请求也可能触发安装。显式 `/find` 始终只读。
 
-### 空间、审核和授权
+### 安装边界
 
-可在本机 `bridge/config.json` 调整下列键，重启桥接后生效。
+- 单机默认通过 [Steam DownloadUGC](https://wiki.facepunch.com/gmod/steamworks.DownloadUGC) 下载。管理器仅接收白名单内的模型、材质和音频，拒绝含 Lua、二进制模块、地图或未知文件的包。支持 GMAD v3 和旧式 LZMA 包装。文件检查不能保证第三方内容安全。
+- 依赖去重后最多 32 个节点。缺项、循环、路径冲突或校验失败会停止安装。已挂载的外部资源只作为引用。未声明的前置资源需要人工核对。
+- 单机在服务端和客户端各探测每包一个代表文件。真实显示和行为还受地图、缓存及插件影响。重启后用 `/install ID` 重新核验和挂载，已有版本及摘要一致时可复用。取消不会自动删除已提交的副本，也可能无法停止 Steam 下载。
 
-| 键 | 默认值 | 用途 |
-|---|---|---|
-| `idle_days`、`cleanup_days` | 30、60 | 标记闲置和自动回收的天数，前者必须小于后者 |
-| `item_mb`、`budget_mb` | 512、2048 | 单项和管理目录的容量上限，超额停止新增 |
-| `trusted_hashes` | `{}` | 以条目 ID 字符串为键，值为预审的解压后 GMA SHA-256 |
-| `trusted_only` | `false` | 设为 true 时仅自动处理已提供预审摘要的资源包 |
-| `steamcmd`、`steamcmd_library` | 未配置 | SteamCMD 可执行文件绝对路径、独立临时库目录绝对路径 |
+### 空间与清理
 
-桥接连接后和游戏运行期间每 24 小时执行一次清理与更新检查，日志在服务端控制台。按最近一次核验或生成的时间计算闲置，未使用的按安装时间算。依赖、固定项、已订阅、当前会话使用中、资源仍可见、未知文件及摘要异常项不自动清理。Steam 管理的原始下载可能仍占用空间。退出重开后，在重新挂载前可执行 `/remove ID`。
+受管副本和清单位于 `garrysmod/data/hacker/packages/`。在 `bridge/config.json` 修改下列配置后重启桥接。
 
-私服只允许同时位于游戏端 `allow` 和 `managers` 数组中的 SteamID64 管理资源。下载通过独立 SteamCMD 临时目录、匿名登录和 App ID 4000 完成。私服只核验服务器端，不会强迫客户端订阅，客户端需要相同内容。SteamCMD 失败、无匿名下载权限或包格式不支持会停止，管理器不会接管 Steam 账户。
+| 配置 | 默认值 | 作用 |
+| --- | --- | --- |
+| `idle_days` / `cleanup_days` | 30 / 60 天 | 标记闲置 / 允许自动清理，前者须小于后者 |
+| `item_mb` / `budget_mb` | 512 / 2048 MB | 单包上限 / 管理目录预算 |
+| `trusted_hashes` / `trusted_only` | `{}` / `false` | 将条目 ID 映射到预审的解包后 GMA SHA-256，可要求仅处理预审包 |
+| `steamcmd` / `steamcmd_library` | 未配置 | [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) 可执行文件与独立临时库的绝对路径 |
 
-## 操作
+桥接连接后及持续运行期间每 24 小时检查更新和清理资格。闲置从最近核验或生成时计算，未使用时从安装算起。固定、仍被依赖、已订阅、当前会话在用、资源仍可见或摘要异常的副本会跳过。**只清理管理器自己的副本，不取消 Steam 订阅。** Steam 缓存可能仍占空间。
 
-- F8 开关终端，关闭后任务继续。输入 `@` 或 `/` 后用方向键选择，Tab 补全。无补全时用上下键找历史指令。重名玩家使用 `@#编号`。多名目标可用 `@#2,@#3`。
-- 自然语言示例包括“把 @Alice 的跑速翻倍”“来三波僵尸，每波四只，间隔五秒”“给我找一个飞龙插件”。当找不到精确能力时，模型可先给出标明近似的效果，再查询 Workshop。
-- 进度条只在步骤或实体数量已知时显示比例。等待模型和检索时显示活动指示。取消仅停止未执行部分，已发生的改动可另行撤销。原生 Z 撤销也可触发 Hacker 的撤销记录。
-- 每名玩家同时一个任务，最多六步。执行失败会停止后续步骤并报告已有改动。属性撤销前会检查当前值是否仍匹配。实体撤销限于该任务生成的对象。换图后记录失效，无法恢复实体引起的间接影响。
+## 私人服务器
 
-| 本地命令 | 效果 |
-|---|---|
-| `/status`、`/players`、`/nearby` | 地图、全局规则与自身属性，玩家编号，附近最多 16 个实体 |
-| `/gravity 80`、`/time 0.5` | 全局重力 0–3000，游戏时间倍率 0.1–3 |
-| `/speed 500 @me`、`/jump 300 @all` | 跑速 50–1500，跳跃力 10–1000 |
-| `/health 150 @#2`、`/armor 80 @me` | 生命 1–500，护甲 0–500 |
-| `/spawn zombie 3 2` | 每波 3 只，共 2 波。每波 1–8 个，最多 5 波，单任务最多 24 个 |
-| `/local dragon`、`/find dragon`、`/find 123456789` | 查本地、检索 Workshop 或按已知 ID 读详情 |
-| `/cancel`、`/undo`、`/undo gravity` | 取消、撤销上个有改动的任务、仅恢复最近一次重力修改 |
-| `/clear` | 清除终端历史和本次对话上下文，保留撤销记录 |
+增强版默认仅允许单机，房主联机时也要配置权限。编辑服务端的 `garrysmod/data/hacker/config.json`，保留原令牌，修改以下字段后重启。SteamID64 请写成字符串。
 
-内置生成别名为 `zombie`、`fast_zombie`、`headcrab`、`citizen`、`crow`、`antlion`、`crate`、`barrel`、`chair`。NPC 可通过自然语言指定对玩家友好或敌对。地图导航、其他插件和游戏模式会影响实际行为。
+| 字段 | 设置 |
+| --- | --- |
+| `private` | 仅在获授权的私服设为 `true` |
+| `allow` | 操作者 SteamID64 数组，空数组拒绝所有多人请求 |
+| `managers` | 资源管理员 SteamID64 数组，必须同时出现在 `allow` 中 |
+| `npcs` | 可选的别名映射，如 `{"visitor":"npc_example"}`，请换成已审核并注册的 NPC 类 |
 
-## 数据与边界
+操作者能影响全局规则和同局玩家，也能消耗服务端模型额度。游戏内密钥表单仅限单机，私服请在桥接机器配置。普通玩家无需提供密钥。
 
-- 自然语言向所选模型发送当前请求、最近六次任务的摘要、地图、在线昵称与游戏内编号、请求者属性、准星类别及生成别名。斜杠命令本身不会调用模型，但可能出现在后续上下文。游戏端授权名单和云端 API 密钥均不进入模型提示。私服应事先告知参与者。
-- Workshop 搜索关键词会发往 Steam。服务端查询本地注册表、挂载信息和审核别名。推荐阶段最多检查 6 个直接候选，依赖深度 3、总条目 20，显示排名前 3 的匹配项。评分票数与订阅量不同。无法读取的依赖、循环和限制截断会提示核实。体积为已知未挂载内容的估算。兼容性仍需人复核。
-- 文本搜索建议使用已支持[关键词参数](https://gmod.facepunch.com/news/september-2026-update)的版本。旧版或结果不准时用 ID 精确查询。合集成员与依赖均取自 [FileInfo 的 children](https://wiki.facepunch.com/gmod/Structures/UGCFileInfo)，不保证覆盖未声明依赖、所有合集或依赖其他游戏的资源。
-- 不运行模型提供的代码。自由脚本、街机、等级和直播均留待后续版本。
-- 若 `/status` 正常而自然语言报离线，请检查模块位数、令牌、桥接进程及服务器控制台。修改云端配置后重启桥接。若终端没有中文字符，检查系统字体（Windows 微软雅黑，Linux Noto Sans CJK SC）。
+私服下载需要配置 SteamCMD 和独立临时库，使用匿名登录和 App ID 4000。单机若需改用该方式，另在游戏端设置 `use_steamcmd` 为 `true`。私服只核验服务端，房主应确保客户端也有相同资源。管理器不会强制玩家订阅。
 
-## 开发验证
+## 排查与开发
+
+- **桥接离线**　检查 GWSockets 位数、桥接窗口和两端令牌。`/status` 显示连接并不代表模型可用，请运行上面的云端自检。
+- **中文缺字**　检查 Windows 微软雅黑或 Linux Noto Sans CJK SC。检索结果不准时，尝试 `/find ID`。
+- **报告问题**　请在 [Issues](https://github.com/Mood-1223/gmod-hacker-terminal/issues) 提供分支、系统、游戏模式、复现步骤与脱敏日志。
+
+在独立的 Python 虚拟环境中运行测试。
 
 ```bash
 python -m pip install -r tests/requirements.txt
 python -m pytest -q tests
 ```
 
-自动化测试使用 Lua 5.1 模拟 GMod API、回环 WebSocket 和模拟云端响应。另在隔离临时目录中用 SteamCMD 下载和验证了真实模型包，并对自有副本做了模拟时间回收测试。真实游戏仍需核验中文输入法、F8 焦点、GWSockets 连接、物理生成、Steam 检索、多人同步及原生撤销。详见[前期调研与验收计划](docs/RESEARCH.md)。
+自动化测试涵盖 Lua 5.1 游戏接口模拟、回环 WebSocket、模型响应和受管资源生命周期。实际输入、联机同步、挂载效果和撤销仍需在游戏中验证。设计参考与取舍见[前期调研](docs/RESEARCH.md)。
